@@ -6,7 +6,7 @@ type UsersRepository struct {
 	pool core_postgres_pool.Pool
 }
 
-func NewUsersPepository(
+func NewUsersRepository(
 	pool core_postgres_pool.Pool,
 ) *UsersRepository {
 	return &UsersRepository{

@@ -1,6 +1,10 @@
 package users_postgres_repository
 
-import "time"
+import (
+	"time"
+
+	"github.com/Planshger/chronos-backend/internal/core/domain"
+)
 
 type UserModel struct {
 	ID      int
@@ -14,4 +18,25 @@ type UserModel struct {
 	Status       string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+func userDomainsFromModels(users []UserModel) []domain.User {
+	userDomains := make([]domain.User, len(users))
+
+	for i, user := range users {
+		userDomains[i] = domain.NewUser(
+			user.ID,
+			user.Version,
+			user.Name,
+			user.Email,
+			user.PasswordHash,
+			user.Role,
+			user.Plan,
+			user.Status,
+			user.CreatedAt,
+			user.UpdatedAt,
+		)
+	}
+
+	return userDomains
 }

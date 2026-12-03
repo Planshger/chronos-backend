@@ -3,7 +3,6 @@ package users_transport_http
 import (
 	"net/http"
 
-	"github.com/Planshger/chronos-backend/internal/core/domain"
 	core_logger "github.com/Planshger/chronos-backend/internal/core/logger"
 	core_http_request "github.com/Planshger/chronos-backend/internal/core/transport/http/request"
 	core_http_response "github.com/Planshger/chronos-backend/internal/core/transport/http/response"
@@ -16,15 +15,7 @@ type CreateUserRequest struct {
 	Password string `json:"password" validate:"required"`
 }
 
-type CreateUserResponse struct {
-	ID      int     `json:"id"`
-	Version int64   `json:"version"`
-	Name    string  `json:"name"`
-	Email   string  `json:"email"`
-	Role    string  `json:"role"`
-	Plan    *string `json:"plan"`
-	Status  string  `json:"status"`
-}
+type CreateUserResponse UserDTOResponse
 
 func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -45,7 +36,7 @@ func (h *UsersHTTPHandler) CreateUser(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := dtoFromDomain(userDomain)
+	response := CreateUserResponse(userDTOFromDomain(userDomain))
 
 	responseHandler.JSONResponse(response, http.StatusCreated)
 }
@@ -55,17 +46,5 @@ func domainFromDTO(dto CreateUserRequest) users_services.CreateUserCommand {
 		Name:     dto.Name,
 		Email:    dto.Email,
 		Password: dto.Password,
-	}
-}
-
-func dtoFromDomain(user domain.User) CreateUserResponse {
-	return CreateUserResponse{
-		ID:      user.ID,
-		Version: user.Version,
-		Name:    user.Name,
-		Email:   user.Email,
-		Role:    user.Role,
-		Plan:    user.Plan,
-		Status:  user.Status,
 	}
 }

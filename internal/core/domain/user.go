@@ -113,3 +113,67 @@ func (u *User) Validate() error {
 
 	return nil
 }
+
+type UserPatch struct {
+	Name   Nulladle[string]
+	Email  Nulladle[string]
+	Plan   Nulladle[string]
+	Status Nulladle[string]
+}
+
+func (p *UserPatch) Validate() error {
+	if p.Name.Set && p.Name.Value == nil {
+		return fmt.Errorf(
+			"Name can't be patched to NULL: %w",
+			core_errors.ErrInvalidArgument,
+		)
+	}
+
+	if p.Email.Set && p.Email.Value == nil {
+		return fmt.Errorf(
+			"Email can't be patched to NULL: %w",
+			core_errors.ErrInvalidArgument,
+		)
+	}
+
+	if p.Status.Set && p.Status.Value == nil {
+		return fmt.Errorf(
+			"Status can't be patched to NULL: %w",
+			core_errors.ErrInvalidArgument,
+		)
+	}
+
+	return nil
+}
+
+func (u *User) ApplyPatch(patch UserPatch) error {
+	if err := patch.Validate(); err != nil {
+		return fmt.Errorf("validate user patch: %w", err)
+	}
+
+	tmp := *u
+
+	if patch.Name.Set {
+		tmp.Name = *patch.Name.Value
+	}
+
+	if patch.Email.Set {
+		tmp.Email = *patch.Email.Value
+	}
+
+	if patch.Plan.Set {
+		tmp.Plan = patch.Plan.Value
+	}
+
+	if patch.Status.Set {
+		tmp.Status = *patch.Status.Value
+	}
+
+	if err := tmp.Validate(); err != nil {
+		return fmt.Errorf("validate patched user: %w", err)
+	}
+
+	*u = tmp
+
+	return nil
+}
