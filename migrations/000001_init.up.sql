@@ -10,8 +10,8 @@ CREATE TABLE chronos.users (
 
     role            VARCHAR(20)   NOT NULL DEFAULT 'user' CHECK (role IN ('user', 'admin')),
 
-    plan            VARCHAR(30)   NULL,  
-    status          VARCHAR(20)   NOT NULL DEFAULT 'pending-payment' CHECK (status IN ('active', 'blocked', 'pending-payment')),
+    plan            VARCHAR(30)   NOT NULL DEFAULT 'Нет',
+    status          VARCHAR(20)   NOT NULL DEFAULT 'Ожидание оплаты' CHECK (status IN ('Активен', 'Заблокирован', 'Ожидание оплаты', 'Не активен')),
 
     created_at      TIMESTAMPTZ   NOT NULL,
     updated_at      TIMESTAMPTZ   NOT NULL

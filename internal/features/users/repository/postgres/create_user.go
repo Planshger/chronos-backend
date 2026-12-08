@@ -2,9 +2,12 @@ package users_postgres_repository
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Planshger/chronos-backend/internal/core/domain"
+	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 func (r *UsersRepository) CreateUser(
@@ -37,7 +40,18 @@ func (r *UsersRepository) CreateUser(
 	)
 
 	if err != nil {
-		return domain.User{}, fmt.Errorf("scan error: %w", err)
+		var postgresError *pgconn.PgError
+		if errors.As(err, &postgresError) &&
+			postgresError.Code == "23505" &&
+			(postgresError.ConstraintName == "users_email_key" ||
+				postgresError.ConstraintName == "users_email_lower_idx") {
+			return domain.User{}, fmt.Errorf(
+				"user with this email already exists: %w",
+				core_errors.ErrConflict,
+			)
+		}
+
+		return domain.User{}, fmt.Errorf("create user query: %w", err)
 	}
 
 	userDomain := domain.NewUser(

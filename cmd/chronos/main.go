@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -11,6 +12,9 @@ import (
 	core_postgres_pool "github.com/Planshger/chronos-backend/internal/core/repository/postgres/pool"
 	core_http_middleware "github.com/Planshger/chronos-backend/internal/core/transport/http/middleware"
 	core_http_server "github.com/Planshger/chronos-backend/internal/core/transport/http/server"
+	auth_postgres_repository "github.com/Planshger/chronos-backend/internal/features/auth/repository/postgres"
+	auth_service "github.com/Planshger/chronos-backend/internal/features/auth/service"
+	auth_transport_http "github.com/Planshger/chronos-backend/internal/features/auth/transport/http"
 	users_postgres_repository "github.com/Planshger/chronos-backend/internal/features/users/repository/postgres"
 	users_services "github.com/Planshger/chronos-backend/internal/features/users/service"
 	users_transport_http "github.com/Planshger/chronos-backend/internal/features/users/transport/http"
@@ -48,6 +52,15 @@ func main() {
 	usersService := users_services.NewUsersService(usersRepository)
 	usersTransportHTTP := users_transport_http.NewUsersHTTPHandler(usersService)
 
+	logger.Debug("initializing features", zap.String("feature", "auth"))
+	authRepository := auth_postgres_repository.NewAuthRepository(pool)
+	authService := auth_service.NewAuthService(
+		usersService,
+		authRepository,
+		auth_service.NewConfigMust(),
+	)
+	authTransportHTTP := auth_transport_http.NewAuthHTTPHandler(authService)
+
 	logger.Debug("initializing HTTP server")
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -56,9 +69,26 @@ func main() {
 		core_http_middleware.Logger(logger),
 		core_http_middleware.Panic(),
 		core_http_middleware.Trace(),
+		core_http_middleware.CORS("http://localhost:3000"),
 	)
 	apiVersionRouter := core_http_server.NewAPIVersionRouter(core_http_server.ApiVersion1)
-	apiVersionRouter.RegisterRoutes(usersTransportHTTP.Routes()...)
+	apiVersionRouter.RegisterRoutes(authTransportHTTP.Routes()...)
+	for _, route := range usersTransportHTTP.Routes() {
+		switch {
+		case route.Path == "/users" &&
+			(route.Method == http.MethodPost || route.Method == http.MethodGet):
+			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
+
+		case route.Path == "/users/{id}" && route.Method == http.MethodGet:
+			route.Handler = authTransportHTTP.RequireOwnerOrAdmin(route.Handler)
+
+		case route.Path == "/users/{id}" &&
+			(route.Method == http.MethodPatch || route.Method == http.MethodDelete):
+			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
+		}
+
+		apiVersionRouter.RegisterRoutes(route)
+	}
 	httpServer.RegisterAPIRouters(apiVersionRouter)
 
 	if err := httpServer.Run(ctx); err != nil {

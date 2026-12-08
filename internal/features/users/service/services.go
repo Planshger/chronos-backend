@@ -26,11 +26,16 @@ type UsersRepository interface {
 		ctx context.Context,
 		limit *int,
 		offset *int,
-	) ([]domain.User, error)
+	) ([]domain.User, int, error)
 
 	GetUser(
 		ctx context.Context,
 		id int,
+	) (domain.User, error)
+
+	GetUserByEmail(
+		ctx context.Context,
+		email string,
 	) (domain.User, error)
 
 	DeleteUser(

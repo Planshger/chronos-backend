@@ -13,9 +13,9 @@ type UserModel struct {
 	Name         string
 	Email        string
 	PasswordHash string
-	Role         string
-	Plan         *string
-	Status       string
+	Role         domain.Role
+	Plan         domain.NotPlan
+	Status       domain.UserStatus
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }

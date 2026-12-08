@@ -11,9 +11,18 @@ func (r *UsersRepository) GetUsers(
 	ctx context.Context,
 	limit *int,
 	offset *int,
-) ([]domain.User, error) {
+) ([]domain.User, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
+
+	var totalItems int
+	err := r.pool.QueryRow(
+		ctx,
+		`SELECT COUNT(*) FROM chronos.users`,
+	).Scan(&totalItems)
+	if err != nil {
+		return nil, 0, fmt.Errorf("count users: %w", err)
+	}
 
 	query := `
 	SELECT id, version, name, email, role, plan, status
@@ -30,7 +39,7 @@ func (r *UsersRepository) GetUsers(
 	)
 
 	if err != nil {
-		return nil, fmt.Errorf("select users: %w", err)
+		return nil, 0, fmt.Errorf("select users: %w", err)
 	}
 	defer rows.Close()
 
@@ -48,18 +57,18 @@ func (r *UsersRepository) GetUsers(
 			&userModel.Status,
 		)
 		if err != nil {
-			return nil, fmt.Errorf("scan users: %w", err)
+			return nil, 0, fmt.Errorf("scan users: %w", err)
 		}
 
 		userModels = append(userModels, userModel)
 
 	}
 	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("next rows: %w", err)
+		return nil, 0, fmt.Errorf("next rows: %w", err)
 	}
 
 	userDomains := userDomainsFromModels(userModels)
 
-	return userDomains, nil
+	return userDomains, totalItems, nil
 
 }

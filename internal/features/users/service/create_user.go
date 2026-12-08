@@ -3,6 +3,7 @@ package users_service
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/Planshger/chronos-backend/internal/core/domain"
 	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
@@ -13,8 +14,18 @@ func (s *UsersService) CreateUser(
 	ctx context.Context,
 	command CreateUserCommand,
 ) (domain.User, error) {
-	if command.Password == "" {
-		return domain.User{}, fmt.Errorf("password is required: %w", core_errors.ErrInvalidArgument)
+	if len([]rune(command.Password)) < 8 {
+		return domain.User{}, fmt.Errorf(
+			"password must contain at least 8 characters: %w",
+			core_errors.ErrInvalidArgument,
+		)
+	}
+
+	if len([]byte(command.Password)) > 72 {
+		return domain.User{}, fmt.Errorf(
+			"password must not exceed 72 bytes: %w",
+			core_errors.ErrInvalidArgument,
+		)
 	}
 
 	passwordHash, err := bcrypt.GenerateFromPassword([]byte(command.Password), bcrypt.DefaultCost)
@@ -24,7 +35,7 @@ func (s *UsersService) CreateUser(
 
 	user := domain.NewUserUninitialized(
 		command.Name,
-		command.Email,
+		strings.ToLower(strings.TrimSpace(command.Email)),
 		string(passwordHash),
 	)
 

@@ -3,13 +3,13 @@ package users_transport_http
 import "github.com/Planshger/chronos-backend/internal/core/domain"
 
 type UserDTOResponse struct {
-	ID      int     `json:"id"`
-	Version int64   `json:"version"`
-	Name    string  `json:"name"`
-	Email   string  `json:"email"`
-	Role    string  `json:"role"`
-	Plan    *string `json:"plan"`
-	Status  string  `json:"status"`
+	ID      int               `json:"id"`
+	Version int64             `json:"version"`
+	Name    string            `json:"name"`
+	Email   string            `json:"email"`
+	Role    domain.Role       `json:"role"`
+	Plan    domain.NotPlan    `json:"plan"`
+	Status  domain.UserStatus `json:"status"`
 }
 
 func userDTOFromDomain(user domain.User) UserDTOResponse {

@@ -8,6 +8,28 @@ import (
 	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
 )
 
+type Role string
+
+type NotPlan string
+
+const (
+	PlanNot NotPlan = "Нет"
+)
+
+const (
+	RoleUser  Role = "user"
+	RoleAdmin Role = "admin"
+)
+
+type UserStatus string
+
+const (
+	UserStatusActive         UserStatus = "Активен"
+	UserStatusBlocked        UserStatus = "Заблокирован"
+	UserStatusPendingPayment UserStatus = "Ожидание оплаты"
+	UserStatusNotActive      UserStatus = "Не активен"
+)
+
 type User struct {
 	ID      int
 	Version int64
@@ -15,9 +37,9 @@ type User struct {
 	Name         string
 	Email        string
 	PasswordHash string
-	Role         string
-	Plan         *string
-	Status       string
+	Role         Role
+	Plan         NotPlan
+	Status       UserStatus
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
@@ -28,9 +50,9 @@ func NewUser(
 	name string,
 	email string,
 	passwordHash string,
-	role string,
-	plan *string,
-	status string,
+	role Role,
+	plan NotPlan,
+	status UserStatus,
 	createdAt time.Time,
 	updatedAt time.Time,
 ) User {
@@ -59,9 +81,9 @@ func NewUserUninitialized(
 		name,
 		email,
 		passwordHash,
-		"user",
-		nil,
-		"pending-payment",
+		RoleUser,
+		PlanNot,
+		UserStatusPendingPayment,
 		time.Time{},
 		time.Time{},
 	)
@@ -95,19 +117,22 @@ func (u *User) Validate() error {
 		return fmt.Errorf("invalid PasswordHash: %w", core_errors.ErrInvalidArgument)
 	}
 
-	if u.Role != "" && u.Role != "user" && u.Role != "admin" {
+	if u.Role != "" && u.Role != RoleUser && u.Role != RoleAdmin {
 		return fmt.Errorf("invalid Role: %w", core_errors.ErrInvalidArgument)
 	}
 
-	if u.Plan != nil {
-		planLength := len([]rune(*u.Plan))
+	if u.Plan != "" && u.Plan != PlanNot {
+		planLength := len([]rune(u.Plan))
 
 		if planLength > 30 {
 			return fmt.Errorf("invalid Plan: %w", core_errors.ErrInvalidArgument)
 		}
 	}
 
-	if u.Status != "active" && u.Status != "blocked" && u.Status != "pending-payment" {
+	if u.Status != UserStatusActive &&
+		u.Status != UserStatusBlocked &&
+		u.Status != UserStatusPendingPayment &&
+		u.Status != UserStatusNotActive {
 		return fmt.Errorf("invalid Status: %w", core_errors.ErrInvalidArgument)
 	}
 
@@ -117,8 +142,8 @@ func (u *User) Validate() error {
 type UserPatch struct {
 	Name   Nulladle[string]
 	Email  Nulladle[string]
-	Plan   Nulladle[string]
-	Status Nulladle[string]
+	Plan   Nulladle[NotPlan]
+	Status Nulladle[UserStatus]
 }
 
 func (p *UserPatch) Validate() error {
@@ -162,7 +187,7 @@ func (u *User) ApplyPatch(patch UserPatch) error {
 	}
 
 	if patch.Plan.Set {
-		tmp.Plan = patch.Plan.Value
+		tmp.Plan = *patch.Plan.Value
 	}
 
 	if patch.Status.Set {

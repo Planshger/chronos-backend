@@ -23,7 +23,7 @@ type UsersService interface {
 		ctx context.Context,
 		limit *int,
 		offset *int,
-	) ([]domain.User, error)
+	) ([]domain.User, int, error)
 
 	GetUser(
 		ctx context.Context,

@@ -9,7 +9,18 @@ import (
 	core_http_utils "github.com/Planshger/chronos-backend/internal/core/transport/http/utils"
 )
 
-type GetUsersResponse []UserDTOResponse
+type GetUsersResponse struct {
+	Meta  PaginationMeta    `json:"meta"`
+	Items []UserDTOResponse `json:"items"`
+}
+
+type PaginationMeta struct {
+	TotalItems     int `json:"total_items"`
+	TotalPages     int `json:"total_pages"`
+	CurrentPage    int `json:"current_page"`
+	PerPage        int `json:"per_page"`
+	RemainingCount int `json:"remaining_count"`
+}
 
 func (h *UsersHTTPHandler) GetUsers(rw http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
@@ -26,19 +37,57 @@ func (h *UsersHTTPHandler) GetUsers(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	userDomains, err := h.usersService.GetUsers(ctx, limit, offset)
+	userDomains, totalItems, err := h.usersService.GetUsers(ctx, limit, offset)
 	if err != nil {
 		responseHandler.ErrorResponse(
 			err,
-			"faailed to get users",
+			"failed to get users",
 		)
 
 		return
 	}
 
-	response := GetUsersResponse(usersDTOFromDomains(userDomains))
+	response := GetUsersResponse{
+		Meta:  paginationMeta(totalItems, len(userDomains), limit, offset),
+		Items: usersDTOFromDomains(userDomains),
+	}
 
 	responseHandler.JSONResponse(response, http.StatusOK)
+}
+
+func paginationMeta(totalItems, itemCount int, limit, offset *int) PaginationMeta {
+	perPage := totalItems
+	if limit != nil {
+		perPage = *limit
+	}
+
+	offsetValue := 0
+	if offset != nil {
+		offsetValue = *offset
+	}
+
+	meta := PaginationMeta{
+		TotalItems:  totalItems,
+		CurrentPage: 1,
+		PerPage:     perPage,
+	}
+
+	if perPage > 0 {
+		meta.TotalPages = totalItems / perPage
+		if totalItems%perPage != 0 {
+			meta.TotalPages++
+		}
+		meta.CurrentPage = offsetValue/perPage + 1
+	}
+
+	if offsetValue < totalItems {
+		meta.RemainingCount = totalItems - offsetValue - itemCount
+		if meta.RemainingCount < 0 {
+			meta.RemainingCount = 0
+		}
+	}
+
+	return meta
 }
 
 func getLimitOffsetQueryParams(r *http.Request) (*int, *int, error) {

@@ -13,10 +13,10 @@ import (
 )
 
 type PatchUserRequest struct {
-	Name   core_http_types.Nullable[string] `json:"name"`
-	Email  core_http_types.Nullable[string] `json:"email"`
-	Plan   core_http_types.Nullable[string] `json:"plan"`
-	Status core_http_types.Nullable[string] `json:"status"`
+	Name   core_http_types.Nullable[string]            `json:"name"`
+	Email  core_http_types.Nullable[string]            `json:"email"`
+	Plan   core_http_types.Nullable[domain.NotPlan]    `json:"plan"`
+	Status core_http_types.Nullable[domain.UserStatus] `json:"status"`
 }
 
 func (r *PatchUserRequest) Validate() error {
