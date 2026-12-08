@@ -44,29 +44,6 @@ type User struct {
 	UpdatedAt    time.Time
 }
 
-type UserFilters struct {
-	Role   *Role
-	Plan   *NotPlan
-	Status *UserStatus
-	Name   *string
-	Email  *string
-}
-
-type UserSortField string
-
-const (
-	UserSortFieldName   UserSortField = "name"
-	UserSortFieldEmail  UserSortField = "email"
-	UserSortFieldPlan   UserSortField = "plan"
-	UserSortFieldStatus UserSortField = "status"
-	UserSortFieldRole   UserSortField = "role"
-)
-
-type UserSort struct {
-	Field      UserSortField
-	Descending bool
-}
-
 func NewUser(
 	id int,
 	version int64,

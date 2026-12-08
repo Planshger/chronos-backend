@@ -26,8 +26,6 @@ type UsersRepository interface {
 		ctx context.Context,
 		limit *int,
 		offset *int,
-		filters domain.UserFilters,
-		sort domain.UserSort,
 	) ([]domain.User, int, error)
 
 	GetUser(
