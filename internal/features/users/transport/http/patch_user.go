@@ -48,6 +48,8 @@ func (r *PatchUserRequest) Validate() error {
 			if planLen > 100 {
 				return fmt.Errorf("Plan: length must not exceed 100 characters")
 			}
+		} else {
+			return fmt.Errorf("Plan: cannot be NULL")
 		}
 	}
 

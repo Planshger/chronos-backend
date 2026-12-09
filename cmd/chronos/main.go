@@ -15,6 +15,9 @@ import (
 	auth_postgres_repository "github.com/Planshger/chronos-backend/internal/features/auth/repository/postgres"
 	auth_service "github.com/Planshger/chronos-backend/internal/features/auth/service"
 	auth_transport_http "github.com/Planshger/chronos-backend/internal/features/auth/transport/http"
+	plans_postgres_repository "github.com/Planshger/chronos-backend/internal/features/plans/repository/postgres"
+	plans_service "github.com/Planshger/chronos-backend/internal/features/plans/service"
+	plans_transport_http "github.com/Planshger/chronos-backend/internal/features/plans/transport/http"
 	users_postgres_repository "github.com/Planshger/chronos-backend/internal/features/users/repository/postgres"
 	users_services "github.com/Planshger/chronos-backend/internal/features/users/service"
 	users_transport_http "github.com/Planshger/chronos-backend/internal/features/users/transport/http"
@@ -61,6 +64,11 @@ func main() {
 	)
 	authTransportHTTP := auth_transport_http.NewAuthHTTPHandler(authService)
 
+	logger.Debug("initializing features", zap.String("feature", "plans"))
+	plansRepository := plans_postgres_repository.NewPlansRepository(pool)
+	plansService := plans_service.NewPlansService(plansRepository)
+	plansTransportHTTP := plans_transport_http.NewPlansHTTPHandler(plansService)
+
 	logger.Debug("initializing HTTP server")
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -82,7 +90,21 @@ func main() {
 		case route.Path == "/users/{id}" && route.Method == http.MethodGet:
 			route.Handler = authTransportHTTP.RequireOwnerOrAdmin(route.Handler)
 
-		case route.Path == "/users/{id}" &&
+		case route.Path == "/users/{id}" && route.Method == http.MethodPatch:
+			route.Handler = authTransportHTTP.RequireOwnerOrAdmin(route.Handler)
+
+		case route.Path == "/users/{id}" && route.Method == http.MethodDelete:
+			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
+		}
+
+		apiVersionRouter.RegisterRoutes(route)
+	}
+	for _, route := range plansTransportHTTP.Routes() {
+		switch {
+		case route.Path == "/plans" && route.Method == http.MethodPost:
+			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
+
+		case route.Path == "/plans/{id}" &&
 			(route.Method == http.MethodPatch || route.Method == http.MethodDelete):
 			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
 		}
