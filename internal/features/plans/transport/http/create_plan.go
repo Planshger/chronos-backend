@@ -1,7 +1,6 @@
 package plans_transport_http
 
 import (
-	"fmt"
 	"net/http"
 
 	core_logger "github.com/Planshger/chronos-backend/internal/core/logger"
@@ -12,23 +11,13 @@ import (
 
 type CreatePlanRequest struct {
 	Name         string   `json:"name"`
-	Price        *float64 `json:"price"`
+	Price        float64  `json:"price"`
 	Description  string   `json:"description"`
-	DurationDays *int     `json:"duration_days"`
+	DurationDays int      `json:"duration_days"`
 	Popular      bool     `json:"popular"`
 	Active       bool     `json:"active"`
 	Trial        bool     `json:"trial"`
 	Features     []string `json:"features"`
-}
-
-func (r *CreatePlanRequest) Validate() error {
-	if r.Price == nil {
-		return fmt.Errorf("price is required")
-	}
-	if r.DurationDays == nil {
-		return fmt.Errorf("duration_days is required")
-	}
-	return nil
 }
 
 type CreatePlanResponse PlanDTOResponse
@@ -45,9 +34,9 @@ func (h *PlansHTTPHandler) CreatePlan(rw http.ResponseWriter, r *http.Request) {
 
 	plan, err := h.plansService.CreatePlan(ctx, plans_service.CreatePlanCommand{
 		Name:         request.Name,
-		Price:        *request.Price,
+		Price:        request.Price,
 		Description:  request.Description,
-		DurationDays: *request.DurationDays,
+		DurationDays: request.DurationDays,
 		Popular:      request.Popular,
 		Active:       request.Active,
 		Trial:        request.Trial,

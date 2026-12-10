@@ -9,8 +9,9 @@ import (
 )
 
 type Plan struct {
-	ID           int
-	Version      int64
+	ID      int
+	Version int64
+
 	Name         string
 	Price        float64
 	Description  string
@@ -23,6 +24,36 @@ type Plan struct {
 	UpdatedAt    time.Time
 }
 
+func NewPlan(
+	id int,
+	version int64,
+	name string,
+	price float64,
+	description string,
+	durationDays int,
+	popular bool,
+	active bool,
+	trial bool,
+	features []string,
+	createdAt time.Time,
+	updatedAt time.Time,
+) Plan {
+	return Plan{
+		ID:           id,
+		Version:      version,
+		Name:         name,
+		Price:        price,
+		Description:  description,
+		DurationDays: durationDays,
+		Popular:      popular,
+		Active:       active,
+		Trial:        trial,
+		Features:     features,
+		CreatedAt:    createdAt,
+		UpdatedAt:    updatedAt,
+	}
+}
+
 func NewPlanUninitialized(
 	name string,
 	price float64,
@@ -33,37 +64,49 @@ func NewPlanUninitialized(
 	trial bool,
 	features []string,
 ) Plan {
-	return Plan{
-		Name:         name,
-		Price:        price,
-		Description:  description,
-		DurationDays: durationDays,
-		Popular:      popular,
-		Active:       active,
-		Trial:        trial,
-		Features:     features,
-	}
+	return NewPlan(
+		UninitializedID,
+		UninitializedVersion,
+		name,
+		price,
+		description,
+		durationDays,
+		popular,
+		active,
+		trial,
+		features,
+		time.Time{},
+		time.Time{},
+	)
 }
 
 func (p Plan) Validate() error {
-	if length := len([]rune(p.Name)); length < 1 || length > 100 {
+	nameLen := len([]rune(p.Name))
+	if nameLen < 1 || nameLen > 100 {
 		return fmt.Errorf("plan name length must be between 1 and 100: %w", core_errors.ErrInvalidArgument)
 	}
+
 	if math.IsNaN(p.Price) || math.IsInf(p.Price, 0) || p.Price < 0 || p.Price > 99999999.99 {
 		return fmt.Errorf("plan price must be between 0 and 99999999.99: %w", core_errors.ErrInvalidArgument)
 	}
-	if length := len([]rune(p.Description)); length < 1 || length > 500 {
+
+	descriptionLen := len([]rune(p.Description))
+	if descriptionLen < 1 || descriptionLen > 500 {
 		return fmt.Errorf("plan description length must be between 1 and 500: %w", core_errors.ErrInvalidArgument)
 	}
-	if p.DurationDays < 1 || p.DurationDays > 32767 {
-		return fmt.Errorf("plan duration_days must be between 1 and 32767: %w", core_errors.ErrInvalidArgument)
+
+	if p.DurationDays < 1 || p.DurationDays > 365 {
+		return fmt.Errorf("plan duration_days must be between 1 and 365: %w", core_errors.ErrInvalidArgument)
 	}
-	if len(p.Features) > 1<<15 {
-		return fmt.Errorf("plan cannot contain more than 32768 features: %w", core_errors.ErrInvalidArgument)
+
+	featuresLen := len(p.Features)
+	if featuresLen < 1 || featuresLen > 10 {
+		return fmt.Errorf("plan features must be between 1 and 10: %w", core_errors.ErrInvalidArgument)
 	}
 
 	for _, feature := range p.Features {
-		if length := len([]rune(feature)); length < 1 || length > 200 {
+		featureLen := len([]rune(feature))
+		if featureLen < 1 || featureLen > 200 {
 			return fmt.Errorf("plan feature text length must be between 1 and 200: %w", core_errors.ErrInvalidArgument)
 		}
 	}

@@ -12,7 +12,7 @@ type PlanModel struct {
 	Name         string
 	Price        float64
 	Description  string
-	DurationDays int16
+	DurationDays int
 	Popular      bool
 	Active       bool
 	Trial        bool

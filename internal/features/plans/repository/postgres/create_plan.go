@@ -14,10 +14,6 @@ func (r *PlansRepository) CreatePlan(ctx context.Context, plan domain.Plan) (dom
 	ctx, cancel := context.WithTimeout(ctx, r.pool.OpTimeout())
 	defer cancel()
 
-	if plan.Features == nil {
-		plan.Features = []string{}
-	}
-
 	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return domain.Plan{}, fmt.Errorf("begin create plan transaction: %w", err)
@@ -29,21 +25,24 @@ func (r *PlansRepository) CreatePlan(ctx context.Context, plan domain.Plan) (dom
 		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING id, version, created_at, updated_at
 	`
-	err = tx.QueryRow(
-		ctx,
-		query,
-		plan.Name,
-		plan.Price,
-		plan.Description,
-		plan.DurationDays,
-		plan.Popular,
-		plan.Active,
-		plan.Trial,
-	).Scan(
-		&plan.ID,
-		&plan.Version,
-		&plan.CreatedAt,
-		&plan.UpdatedAt,
+	row := tx.QueryRow(ctx, query, plan.Name, plan.Price, plan.Description, plan.DurationDays, plan.Popular, plan.Active, plan.Trial)
+
+	planModel := PlanModel{
+		Name:         plan.Name,
+		Price:        plan.Price,
+		Description:  plan.Description,
+		DurationDays: plan.DurationDays,
+		Popular:      plan.Popular,
+		Active:       plan.Active,
+		Trial:        plan.Trial,
+		Features:     plan.Features,
+	}
+
+	err = row.Scan(
+		&planModel.ID,
+		&planModel.Version,
+		&planModel.CreatedAt,
+		&planModel.UpdatedAt,
 	)
 
 	if err != nil {
@@ -58,7 +57,7 @@ func (r *PlansRepository) CreatePlan(ctx context.Context, plan domain.Plan) (dom
 		if _, err := tx.Exec(
 			ctx,
 			`INSERT INTO chronos.plan_features (plan_id, position, text) VALUES ($1, $2, $3)`,
-			plan.ID, int16(position), text,
+			planModel.ID, int16(position), text,
 		); err != nil {
 			return domain.Plan{}, fmt.Errorf("insert plan feature: %w", err)
 		}
@@ -67,5 +66,7 @@ func (r *PlansRepository) CreatePlan(ctx context.Context, plan domain.Plan) (dom
 		return domain.Plan{}, fmt.Errorf("commit create plan transaction: %w", err)
 	}
 
-	return plan, nil
+	planDomain := planModel.toDomain()
+
+	return planDomain, nil
 }
