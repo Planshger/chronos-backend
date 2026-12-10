@@ -58,18 +58,5 @@ func (r *UsersRepository) PatchUser(
 		return domain.User{}, fmt.Errorf("scan user: %w", err)
 	}
 
-	userDomain := domain.NewUser(
-		userModel.ID,
-		userModel.Version,
-		userModel.Name,
-		userModel.Email,
-		userModel.PasswordHash,
-		userModel.Role,
-		userModel.Plan,
-		userModel.Status,
-		userModel.CreatedAt,
-		userModel.UpdatedAt,
-	)
-
-	return userDomain, nil
+	return userModel.toDomain(), nil
 }

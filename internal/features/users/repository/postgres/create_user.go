@@ -25,19 +25,7 @@ func (r *UsersRepository) CreateUser(
 
 	row := r.pool.QueryRow(ctx, query, user.Name, user.Email, user.PasswordHash)
 
-	var userModel UserModel
-	err := row.Scan(
-		&userModel.ID,
-		&userModel.Version,
-		&userModel.Name,
-		&userModel.Email,
-		&userModel.PasswordHash,
-		&userModel.Role,
-		&userModel.Plan,
-		&userModel.Status,
-		&userModel.CreatedAt,
-		&userModel.UpdatedAt,
-	)
+	userDomain, err := userScan(row)
 
 	if err != nil {
 		var postgresError *pgconn.PgError
@@ -53,19 +41,6 @@ func (r *UsersRepository) CreateUser(
 
 		return domain.User{}, fmt.Errorf("create user query: %w", err)
 	}
-
-	userDomain := domain.NewUser(
-		userModel.ID,
-		userModel.Version,
-		userModel.Name,
-		userModel.Email,
-		userModel.PasswordHash,
-		userModel.Role,
-		userModel.Plan,
-		userModel.Status,
-		userModel.CreatedAt,
-		userModel.UpdatedAt,
-	)
 
 	return userDomain, nil
 }

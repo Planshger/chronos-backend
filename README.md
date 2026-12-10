@@ -27,3 +27,11 @@ The local API uses HTTP. Authentication endpoints are:
 - `POST /api/v1/auth/logout`
 
 Registration and login return an access JWT and a refresh token. The database stores only the refresh-token hash.
+
+## Plans
+
+- `GET /api/v1/plans` returns all plans in ID order.
+- `GET /api/v1/plans/{id}` returns a plan and its features.
+- `POST /api/v1/plans`, `PATCH /api/v1/plans/{id}`, and `DELETE /api/v1/plans/{id}` require an administrator access token.
+
+Plan create and patch requests accept plan fields (`name`, `price`, `description`, `duration_days`, `popular`, `active`, `trial`) and an optional `features` array of strings. Feature positions are assigned by array order, and plan responses return features as an array of strings. Patching `features` replaces the complete list.
