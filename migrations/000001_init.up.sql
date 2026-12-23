@@ -17,25 +17,67 @@ CREATE TABLE chronos.users (
     updated_at      TIMESTAMPTZ   NOT NULL
 );
 
-CREATE TABLE chronos.tasks (
-    id              SERIAL          PRIMARY KEY,
-    version         BIGINT          NOT NULL DEFAULT 1,
-    title           VARCHAR(100)    NOT NULL CHECK (char_length(title) BETWEEN 1 AND 100),
-    description     VARCHAR(1000)   CHECK (char_length(description) BETWEEN 1 AND 1000),
-    type            VARCHAR(50)     CHECK (type IN ('задача', 'встреча')),
-    completed       BOOLEAN         NOT NULL,
+CREATE SEQUENCE chronos.task_list_id_seq;
 
-    created_at      TIMESTAMPTZ     NOT NULL,
+CREATE TABLE chronos.task (
+    task_list_id    INTEGER         NOT NULL DEFAULT nextval('chronos.task_list_id_seq'),
+    id              UUID,
+    user_id         INTEGER         NOT NULL REFERENCES chronos.users(id) ON DELETE CASCADE,
+    list_created_at TIMESTAMPTZ,
+    updated_at      TIMESTAMPTZ,
+    scheduled_on    DATE,
+    position        INTEGER,
+    title           VARCHAR(100),
+    description     VARCHAR(1000),
+    type            VARCHAR(50),
+    completed       BOOLEAN,
+    created_at      TIMESTAMPTZ,
     completed_at    TIMESTAMPTZ,
+    is_list_marker  BOOLEAN         NOT NULL DEFAULT false,
 
     CHECK (
-        (completed=FALSE AND completed_at IS NULL)
+        (is_list_marker
+            AND id IS NULL
+            AND list_created_at IS NOT NULL
+            AND updated_at IS NOT NULL
+            AND scheduled_on IS NULL
+            AND position IS NULL
+            AND title IS NULL
+            AND description IS NULL
+            AND type IS NULL
+            AND completed IS NULL
+            AND created_at IS NULL
+            AND completed_at IS NULL)
         OR
-        (completed=TRUE AND completed_at IS NOT NULL AND completed_at >= created_at)
-    ),
-
-    user_id INTEGER NOT NULL REFERENCES chronos.users(id) ON DELETE CASCADE
+        (NOT is_list_marker
+            AND id IS NOT NULL
+            AND list_created_at IS NULL
+            AND updated_at IS NULL
+            AND scheduled_on IS NOT NULL
+            AND position IS NOT NULL AND position >= 0
+            AND title IS NOT NULL AND char_length(title) BETWEEN 1 AND 100
+            AND description IS NOT NULL AND char_length(description) <= 1000
+            AND type IS NOT NULL AND type IN ('задача', 'встреча')
+            AND completed IS NOT NULL
+            AND created_at IS NOT NULL
+            AND (
+                (completed = false AND completed_at IS NULL)
+                OR
+                (completed = true AND completed_at IS NOT NULL AND completed_at >= created_at)
+            ))
+    )
 );
+
+ALTER SEQUENCE chronos.task_list_id_seq OWNED BY chronos.task.task_list_id;
+
+CREATE UNIQUE INDEX task_list_marker_user_id_idx
+    ON chronos.task (user_id) WHERE is_list_marker;
+CREATE UNIQUE INDEX task_list_marker_id_idx
+    ON chronos.task (task_list_id) WHERE is_list_marker;
+CREATE UNIQUE INDEX task_item_id_idx
+    ON chronos.task (id) WHERE NOT is_list_marker;
+CREATE UNIQUE INDEX task_item_position_idx
+    ON chronos.task (task_list_id, scheduled_on, position) WHERE NOT is_list_marker;
 
 CREATE TABLE chronos.plans (
     id               SERIAL         PRIMARY KEY,

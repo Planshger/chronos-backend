@@ -18,6 +18,9 @@ import (
 	plans_postgres_repository "github.com/Planshger/chronos-backend/internal/features/plans/repository/postgres"
 	plans_service "github.com/Planshger/chronos-backend/internal/features/plans/service"
 	plans_transport_http "github.com/Planshger/chronos-backend/internal/features/plans/transport/http"
+	tasks_postgres_repository "github.com/Planshger/chronos-backend/internal/features/tasks/repository/postgres"
+	tasks_service "github.com/Planshger/chronos-backend/internal/features/tasks/service"
+	tasks_transport_http "github.com/Planshger/chronos-backend/internal/features/tasks/transport/http"
 	users_postgres_repository "github.com/Planshger/chronos-backend/internal/features/users/repository/postgres"
 	users_services "github.com/Planshger/chronos-backend/internal/features/users/service"
 	users_transport_http "github.com/Planshger/chronos-backend/internal/features/users/transport/http"
@@ -69,6 +72,11 @@ func main() {
 	plansService := plans_service.NewPlansService(plansRepository)
 	plansTransportHTTP := plans_transport_http.NewPlansHTTPHandler(plansService)
 
+	logger.Debug("initializing features", zap.String("feature", "tasks"))
+	tasksRepository := tasks_postgres_repository.NewTasksRepository(pool)
+	tasksService := tasks_service.NewTasksService(tasksRepository)
+	tasksTransportHTTP := tasks_transport_http.NewTasksHTTPHandler(tasksService)
+
 	logger.Debug("initializing HTTP server")
 	httpServer := core_http_server.NewHTTPServer(
 		core_http_server.NewConfigMust(),
@@ -109,6 +117,10 @@ func main() {
 			route.Handler = authTransportHTTP.RequireAdmin(route.Handler)
 		}
 
+		apiVersionRouter.RegisterRoutes(route)
+	}
+	for _, route := range tasksTransportHTTP.Routes() {
+		route.Handler = authTransportHTTP.RequireTasksOwnerOrAdmin(route.Handler)
 		apiVersionRouter.RegisterRoutes(route)
 	}
 	httpServer.RegisterAPIRouters(apiVersionRouter)

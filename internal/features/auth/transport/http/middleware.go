@@ -1,7 +1,11 @@
 package auth_transport_http
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -63,6 +67,64 @@ func (h *AuthHTTPHandler) RequireOwnerOrAdmin(next http.HandlerFunc) http.Handle
 
 		next(rw, r)
 	})
+}
+
+func (h *AuthHTTPHandler) RequireTasksOwnerOrAdmin(next http.HandlerFunc) http.HandlerFunc {
+	return h.Authenticate(func(rw http.ResponseWriter, r *http.Request) {
+		user, ok := authenticatedUserFromContext(r.Context())
+		log := core_logger.FromContext(r.Context())
+		if !ok {
+			response := core_http_response.NewHTTPResponseHandler(log, rw)
+			response.ErrorResponse(core_errors.ErrUnauthorized, "authentication required")
+			return
+		}
+
+		requestedUserID, err := taskRequestUserID(r)
+		if err != nil {
+			response := core_http_response.NewHTTPResponseHandler(log, rw)
+			response.ErrorResponse(err, "failed to get task user id")
+			return
+		}
+
+		if user.Role != domain.RoleAdmin && user.ID != requestedUserID {
+			response := core_http_response.NewHTTPResponseHandler(log, rw)
+			response.ErrorResponse(core_errors.ErrForbidden, "access to these tasks is forbidden")
+			return
+		}
+
+		next(rw, r)
+	})
+}
+
+func taskRequestUserID(r *http.Request) (int, error) {
+	value := ""
+	if r.Method == http.MethodGet {
+		value = r.URL.Query().Get("userId")
+	}
+	if value == "" {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			return 0, fmt.Errorf("read request body: %w", err)
+		}
+		r.Body = io.NopCloser(bytes.NewReader(body))
+
+		var request struct {
+			UserID *int `json:"userId"`
+		}
+		if err := json.Unmarshal(body, &request); err != nil {
+			return 0, fmt.Errorf("decode userId: %v: %w", err, core_errors.ErrInvalidArgument)
+		}
+		if request.UserID == nil {
+			return 0, fmt.Errorf("userId is required: %w", core_errors.ErrInvalidArgument)
+		}
+		return *request.UserID, nil
+	}
+
+	userID, err := strconv.Atoi(value)
+	if err != nil || userID < 1 {
+		return 0, fmt.Errorf("userId must be a positive integer: %w", core_errors.ErrInvalidArgument)
+	}
+	return userID, nil
 }
 
 func (h *AuthHTTPHandler) Authenticate(next http.HandlerFunc) http.HandlerFunc {
