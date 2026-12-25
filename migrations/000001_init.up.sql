@@ -102,3 +102,57 @@ CREATE TABLE chronos.plan_features (
 
     plan_id     INTEGER         NOT NULL REFERENCES chronos.plans(id) ON DELETE CASCADE
 );
+
+CREATE TABLE chronos.telegram_links (
+    id              BIGSERIAL       PRIMARY KEY,
+    telegram_id     BIGINT          NOT NULL UNIQUE,
+    web_user_id     INTEGER         NOT NULL UNIQUE REFERENCES chronos.users(id) ON DELETE CASCADE,
+    linked_at       TIMESTAMPTZ     NOT NULL DEFAULT now()
+);
+
+CREATE TABLE chronos.telegram_link_tokens (
+    token_hash      BYTEA           PRIMARY KEY,
+    user_id         INTEGER         NOT NULL REFERENCES chronos.users(id) ON DELETE CASCADE,
+    created_at      TIMESTAMPTZ     NOT NULL DEFAULT now(),
+    expires_at      TIMESTAMPTZ     NOT NULL,
+    consumed_at     TIMESTAMPTZ,
+
+    CHECK (expires_at > created_at)
+);
+
+CREATE INDEX telegram_link_tokens_user_id_idx
+    ON chronos.telegram_link_tokens (user_id);
+
+CREATE INDEX telegram_link_tokens_expires_at_idx
+    ON chronos.telegram_link_tokens (expires_at);
+
+CREATE TABLE chronos.messages (
+    id                  BIGSERIAL       PRIMARY KEY,
+    user_id             INTEGER         NOT NULL REFERENCES chronos.users(id) ON DELETE CASCADE,
+    text                VARCHAR(4000)   NOT NULL CHECK (char_length(text) BETWEEN 1 AND 4000),
+    source              VARCHAR(20)     NOT NULL CHECK (source IN ('web', 'telegram', 'bot')),
+    telegram_id         BIGINT,
+    telegram_update_id  BIGINT          UNIQUE,
+    client_message_id   UUID,
+    reply_to_message_id BIGINT          UNIQUE REFERENCES chronos.messages(id) ON DELETE CASCADE,
+    created_at          TIMESTAMPTZ     NOT NULL DEFAULT now(),
+    processed           BOOLEAN         NOT NULL DEFAULT false,
+
+    UNIQUE (user_id, client_message_id)
+);
+
+CREATE INDEX messages_user_id_id_idx
+    ON chronos.messages (user_id, id DESC);
+
+CREATE INDEX messages_pending_web_idx
+    ON chronos.messages (id)
+    WHERE source = 'web' AND processed = false;
+
+CREATE TABLE chronos.chat_ws_tickets (
+    token_hash      BYTEA           PRIMARY KEY,
+    user_id         INTEGER         NOT NULL REFERENCES chronos.users(id) ON DELETE CASCADE,
+    expires_at      TIMESTAMPTZ     NOT NULL
+);
+
+CREATE INDEX chat_ws_tickets_expires_at_idx
+    ON chronos.chat_ws_tickets (expires_at);

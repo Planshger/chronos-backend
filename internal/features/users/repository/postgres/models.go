@@ -10,34 +10,38 @@ type UserModel struct {
 	ID      int
 	Version int64
 
-	Name         string
-	Email        string
-	PasswordHash string
-	Role         domain.Role
-	Plan         domain.NotPlan
-	Status       domain.UserStatus
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	Name           string
+	Email          string
+	PasswordHash   string
+	Role           domain.Role
+	Plan           domain.NotPlan
+	Status         domain.UserStatus
+	TelegramLinked bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func (m UserModel) toDomain() domain.User {
 	return domain.User{
-		ID:           m.ID,
-		Version:      m.Version,
-		Name:         m.Name,
-		Email:        m.Email,
-		PasswordHash: m.PasswordHash,
-		Role:         m.Role,
-		Plan:         m.Plan,
-		Status:       m.Status,
-		CreatedAt:    m.CreatedAt,
-		UpdatedAt:    m.UpdatedAt,
+		ID:             m.ID,
+		Version:        m.Version,
+		Name:           m.Name,
+		Email:          m.Email,
+		PasswordHash:   m.PasswordHash,
+		Role:           m.Role,
+		Plan:           m.Plan,
+		Status:         m.Status,
+		TelegramLinked: m.TelegramLinked,
+		CreatedAt:      m.CreatedAt,
+		UpdatedAt:      m.UpdatedAt,
 	}
 }
 
 const userSelect = `
-	SELECT id, version, name, email, password_hash, role, plan, status, created_at, updated_at
-	FROM chronos.users
+	SELECT u.id, u.version, u.name, u.email, u.password_hash, u.role, u.plan, u.status,
+	       EXISTS (SELECT 1 FROM chronos.telegram_links tl WHERE tl.web_user_id = u.id),
+	       u.created_at, u.updated_at
+	FROM chronos.users u
 `
 
 func userScan(row interface{ Scan(...any) error }) (domain.User, error) {
@@ -51,6 +55,7 @@ func userScan(row interface{ Scan(...any) error }) (domain.User, error) {
 		&model.Role,
 		&model.Plan,
 		&model.Status,
+		&model.TelegramLinked,
 		&model.CreatedAt,
 		&model.UpdatedAt,
 	); err != nil {

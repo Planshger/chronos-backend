@@ -13,14 +13,12 @@ import (
 	"github.com/Planshger/chronos-backend/internal/core/domain"
 	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
 	core_logger "github.com/Planshger/chronos-backend/internal/core/logger"
+	core_http_auth "github.com/Planshger/chronos-backend/internal/core/transport/http"
 	core_http_response "github.com/Planshger/chronos-backend/internal/core/transport/http/response"
 )
 
-type authenticatedUserContextKey struct{}
-
 func authenticatedUserFromContext(ctx context.Context) (domain.User, bool) {
-	user, ok := ctx.Value(authenticatedUserContextKey{}).(domain.User)
-	return user, ok
+	return core_http_auth.AuthenticatedUserFromContext(ctx)
 }
 
 func (h *AuthHTTPHandler) RequireAdmin(next http.HandlerFunc) http.HandlerFunc {
@@ -139,7 +137,7 @@ func (h *AuthHTTPHandler) Authenticate(next http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), authenticatedUserContextKey{}, user)
+		ctx := core_http_auth.WithAuthenticatedUser(r.Context(), user)
 		next(rw, r.WithContext(ctx))
 	}
 }

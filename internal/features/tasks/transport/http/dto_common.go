@@ -27,6 +27,7 @@ type TaskItemRequest struct {
 	Title       string `json:"title"`
 	Description string `json:"description"`
 	Type        string `json:"type"`
+	Completed   *bool  `json:"completed"`
 }
 
 type TasksRequest struct {
@@ -46,11 +47,14 @@ func taskListDomainFromRequest(request TasksRequest) domain.TaskList {
 	for date, dayTasks := range request.Tasks {
 		tasks[date] = make([]domain.TaskItem, len(dayTasks))
 		for i, task := range dayTasks {
+			completed := task.Completed != nil && *task.Completed
 			tasks[date][i] = domain.TaskItem{
-				ID:          task.ID,
-				Title:       task.Title,
-				Description: task.Description,
-				Type:        task.Type,
+				ID:                task.ID,
+				Title:             task.Title,
+				Description:       task.Description,
+				Type:              task.Type,
+				Completed:         completed,
+				CompletedProvided: task.Completed != nil,
 			}
 		}
 	}

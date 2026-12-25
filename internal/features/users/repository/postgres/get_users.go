@@ -71,8 +71,9 @@ func (r *UsersRepository) GetUsers(
 	}
 
 	query := `
-	SELECT id, version, name, email, role, plan, status
-	FROM chronos.users
+	SELECT u.id, u.version, u.name, u.email, u.role, u.plan, u.status,
+	       EXISTS (SELECT 1 FROM chronos.telegram_links tl WHERE tl.web_user_id = u.id)
+	FROM chronos.users u
 	` + where + `
 	ORDER BY ` + orderBy + `
 	LIMIT $6
@@ -102,6 +103,7 @@ func (r *UsersRepository) GetUsers(
 			&userModel.Role,
 			&userModel.Plan,
 			&userModel.Status,
+			&userModel.TelegramLinked,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("scan users: %w", err)

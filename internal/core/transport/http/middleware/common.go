@@ -16,7 +16,6 @@ const (
 )
 
 func RequestID() Middleware {
-
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requestID := r.Header.Get(requestIDHeader)
@@ -36,10 +35,14 @@ func Logger(log *core_logger.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			requestID := r.Header.Get(requestIDHeader)
+			loggedURL := *r.URL
+			query := loggedURL.Query()
+			query.Del("ticket")
+			loggedURL.RawQuery = query.Encode()
 
 			l := log.With(
 				zap.String("reques_id", requestID),
-				zap.String("url", r.URL.String()),
+				zap.String("url", loggedURL.String()),
 			)
 
 			ctx := context.WithValue(r.Context(), "log", l)

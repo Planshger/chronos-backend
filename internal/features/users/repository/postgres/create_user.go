@@ -20,7 +20,7 @@ func (r *UsersRepository) CreateUser(
 	query := `
 	INSERT INTO chronos.users (name, email, password_hash, created_at, updated_at)
 	VALUES ($1, $2, $3, now(), now())
-	RETURNING id, version, name, email, password_hash, role, plan, status, created_at, updated_at
+	RETURNING id, version, name, email, password_hash, role, plan, status, false, created_at, updated_at
 	`
 
 	row := r.pool.QueryRow(ctx, query, user.Name, user.Email, user.PasswordHash)

@@ -1,3 +1,7 @@
+DROP TABLE chronos.chat_ws_tickets;
+DROP TABLE chronos.messages;
+DROP TABLE chronos.telegram_link_tokens;
+DROP TABLE chronos.telegram_links;
 DROP TABLE chronos.plan_features;
 DROP TABLE chronos.plans;
 DROP TABLE chronos.task;

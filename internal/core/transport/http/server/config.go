@@ -10,6 +10,7 @@ import (
 type Config struct {
 	Addr            string        `envconfig:"ADDR" required:"true"`
 	ShutDownTimeout time.Duration `envconfig:"SHUTDOWN_TIMEOUT" required:"true"`
+	AllowedOrigins  []string      `envconfig:"ALLOWED_ORIGINS" default:"http://localhost:3000"`
 }
 
 func NewConfig() (Config, error) {

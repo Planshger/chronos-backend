@@ -1,6 +1,11 @@
 package core_http_response
 
-import "net/http"
+import (
+	"bufio"
+	"errors"
+	"net"
+	"net/http"
+)
 
 var (
 	StatusCodeInitialized = -1
@@ -29,4 +34,21 @@ func (rw *ResponseWriter) GetStatusCodeOrPanic() int {
 	}
 
 	return rw.statusCode
+}
+
+func (rw *ResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	hijacker, ok := rw.ResponseWriter.(http.Hijacker)
+	if !ok {
+		return nil, nil, errors.New("underlying response writer does not support hijacking")
+	}
+	conn, readWriter, err := hijacker.Hijack()
+	if err != nil {
+		return nil, nil, err
+	}
+	rw.statusCode = http.StatusSwitchingProtocols
+	return conn, readWriter, nil
+}
+
+func (rw *ResponseWriter) Unwrap() http.ResponseWriter {
+	return rw.ResponseWriter
 }

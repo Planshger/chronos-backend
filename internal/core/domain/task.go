@@ -10,13 +10,14 @@ import (
 )
 
 type TaskItem struct {
-	ID          string
-	Title       string
-	Description string
-	Type        string
-	Completed   bool
-	CreatedAt   time.Time
-	CompletedAt *time.Time
+	ID                string
+	Title             string
+	Description       string
+	Type              string
+	Completed         bool
+	CompletedProvided bool
+	CreatedAt         time.Time
+	CompletedAt       *time.Time
 }
 
 type TaskList struct {
@@ -72,7 +73,8 @@ func (t TaskItem) Validate() error {
 	}
 
 	if t.Completed {
-		if t.CompletedAt == nil || t.CompletedAt.Before(t.CreatedAt) {
+		if (t.CompletedAt == nil && !t.CompletedProvided) ||
+			(t.CompletedAt != nil && t.CompletedAt.Before(t.CreatedAt)) {
 			return fmt.Errorf("completed task must have completed_at not before created_at: %w", core_errors.ErrInvalidArgument)
 		}
 	} else if t.CompletedAt != nil {

@@ -34,14 +34,15 @@ type User struct {
 	ID      int
 	Version int64
 
-	Name         string
-	Email        string
-	PasswordHash string
-	Role         Role
-	Plan         NotPlan
-	Status       UserStatus
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	Name           string
+	Email          string
+	PasswordHash   string
+	Role           Role
+	Plan           NotPlan
+	Status         UserStatus
+	TelegramLinked bool
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type UserFilters struct {

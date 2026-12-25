@@ -8,6 +8,7 @@ import (
 
 	"github.com/Planshger/chronos-backend/internal/core/domain"
 	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
+	statistics_postgres_repository "github.com/Planshger/chronos-backend/internal/features/statistics/repository/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -40,6 +41,9 @@ func (r *TasksRepository) CreateTasks(ctx context.Context, tasks domain.TaskList
 
 	if err := insertTaskItems(ctx, tx, tasks.ID, tasks.UserID, tasks.Tasks); err != nil {
 		return domain.TaskList{}, fmt.Errorf("insert task items: %w", err)
+	}
+	if err := statistics_postgres_repository.SyncUserStatistics(ctx, tx, tasks.UserID); err != nil {
+		return domain.TaskList{}, err
 	}
 
 	result, err := loadTaskList(ctx, tx, tasks.ID)
@@ -75,9 +79,11 @@ func insertTaskItems(
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO chronos.task
 				    (task_list_id, id, user_id, scheduled_on, position, title, description, type,
-				     completed, created_at, is_list_marker)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, now(), false)
-			`, taskListID, taskID, userID, scheduledOn, position, task.Title, task.Description, task.Type); err != nil {
+				     completed, created_at, completed_at, is_list_marker)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(),
+				        CASE WHEN $9 THEN now() END, false)
+			`, taskListID, taskID, userID, scheduledOn, position, task.Title, task.Description, task.Type,
+				task.CompletedProvided && task.Completed); err != nil {
 				var postgresError *pgconn.PgError
 				if errors.As(err, &postgresError) && postgresError.Code == "23505" {
 					return fmt.Errorf("task id %q already exists: %w", task.ID, core_errors.ErrConflict)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/Planshger/chronos-backend/internal/core/domain"
 	core_errors "github.com/Planshger/chronos-backend/internal/core/errors"
+	statistics_postgres_repository "github.com/Planshger/chronos-backend/internal/features/statistics/repository/postgres"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -70,20 +71,31 @@ func (r *TasksRepository) ReplaceTasks(
 			state, exists := states[taskID]
 			var insertErr error
 			if exists {
+				completed := state.Completed
+				completedAt := state.CompletedAt
+				if task.CompletedProvided {
+					completed = task.Completed
+					if !completed || !state.Completed {
+						completedAt = nil
+					}
+				}
 				_, insertErr = tx.Exec(ctx, `
 					INSERT INTO chronos.task
 					    (task_list_id, id, user_id, scheduled_on, position, title, description, type,
 					     completed, created_at, completed_at, is_list_marker)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, false)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+					        CASE WHEN $9 THEN COALESCE($11, GREATEST(now(), $10)) ELSE NULL END, false)
 				`, id, taskID, ownerID, scheduledOn, position, task.Title, task.Description, task.Type,
-					state.Completed, state.CreatedAt, state.CompletedAt)
+					completed, state.CreatedAt, completedAt)
 			} else {
 				_, insertErr = tx.Exec(ctx, `
 					INSERT INTO chronos.task
 					    (task_list_id, id, user_id, scheduled_on, position, title, description, type,
-					     completed, created_at, is_list_marker)
-					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, now(), false)
-				`, id, taskID, ownerID, scheduledOn, position, task.Title, task.Description, task.Type)
+					     completed, created_at, completed_at, is_list_marker)
+					VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now(),
+					        CASE WHEN $9 THEN now() END, false)
+				`, id, taskID, ownerID, scheduledOn, position, task.Title, task.Description, task.Type,
+					task.CompletedProvided && task.Completed)
 			}
 			if insertErr != nil {
 				var postgresError *pgconn.PgError
@@ -101,6 +113,9 @@ func (r *TasksRepository) ReplaceTasks(
 		WHERE task_list_id = $1 AND is_list_marker
 	`, id); err != nil {
 		return domain.TaskList{}, fmt.Errorf("update task list timestamp: %w", err)
+	}
+	if err := statistics_postgres_repository.SyncUserStatistics(ctx, tx, ownerID); err != nil {
+		return domain.TaskList{}, err
 	}
 
 	result, err := loadTaskList(ctx, tx, id)

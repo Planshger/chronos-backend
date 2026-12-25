@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	core_logger "github.com/Planshger/chronos-backend/internal/core/logger"
@@ -15,9 +16,15 @@ import (
 	auth_postgres_repository "github.com/Planshger/chronos-backend/internal/features/auth/repository/postgres"
 	auth_service "github.com/Planshger/chronos-backend/internal/features/auth/service"
 	auth_transport_http "github.com/Planshger/chronos-backend/internal/features/auth/transport/http"
+	chat_postgres_repository "github.com/Planshger/chronos-backend/internal/features/chat/repository/postgres"
+	chat_service "github.com/Planshger/chronos-backend/internal/features/chat/service"
+	chat_transport_http "github.com/Planshger/chronos-backend/internal/features/chat/transport/http"
 	plans_postgres_repository "github.com/Planshger/chronos-backend/internal/features/plans/repository/postgres"
 	plans_service "github.com/Planshger/chronos-backend/internal/features/plans/service"
 	plans_transport_http "github.com/Planshger/chronos-backend/internal/features/plans/transport/http"
+	statistics_postgres_repository "github.com/Planshger/chronos-backend/internal/features/statistics/repository/postgres"
+	statistics_service "github.com/Planshger/chronos-backend/internal/features/statistics/service"
+	statistics_transport_http "github.com/Planshger/chronos-backend/internal/features/statistics/transport/http"
 	tasks_postgres_repository "github.com/Planshger/chronos-backend/internal/features/tasks/repository/postgres"
 	tasks_service "github.com/Planshger/chronos-backend/internal/features/tasks/service"
 	tasks_transport_http "github.com/Planshger/chronos-backend/internal/features/tasks/transport/http"
@@ -77,15 +84,27 @@ func main() {
 	tasksService := tasks_service.NewTasksService(tasksRepository)
 	tasksTransportHTTP := tasks_transport_http.NewTasksHTTPHandler(tasksService)
 
+	logger.Debug("initializing features", zap.String("feature", "statistics"))
+	statisticsRepository := statistics_postgres_repository.NewStatisticsRepository(pool)
+	statisticsService := statistics_service.NewStatisticsService(statisticsRepository)
+	statisticsTransportHTTP := statistics_transport_http.NewStatisticsHTTPHandler(statisticsService)
+
+	logger.Debug("initializing features", zap.String("feature", "chat"))
+	chatConfig := chat_service.NewConfigMust()
+	chatRepository := chat_postgres_repository.NewChatRepository(pool)
+	chatService := chat_service.NewChatService(chatRepository, chatConfig)
+	chatTransportHTTP := chat_transport_http.NewChatHTTPHandler(chatService, chatConfig.InternalToken)
+
 	logger.Debug("initializing HTTP server")
+	httpConfig := core_http_server.NewConfigMust()
 	httpServer := core_http_server.NewHTTPServer(
-		core_http_server.NewConfigMust(),
+		httpConfig,
 		logger,
 		core_http_middleware.RequestID(),
 		core_http_middleware.Logger(logger),
 		core_http_middleware.Panic(),
 		core_http_middleware.Trace(),
-		core_http_middleware.CORS("http://localhost:3000"),
+		core_http_middleware.CORS(httpConfig.AllowedOrigins...),
 	)
 	apiVersionRouter := core_http_server.NewAPIVersionRouter(core_http_server.ApiVersion1)
 	apiVersionRouter.RegisterRoutes(authTransportHTTP.Routes()...)
@@ -121,6 +140,22 @@ func main() {
 	}
 	for _, route := range tasksTransportHTTP.Routes() {
 		route.Handler = authTransportHTTP.RequireTasksOwnerOrAdmin(route.Handler)
+		apiVersionRouter.RegisterRoutes(route)
+	}
+	for _, route := range statisticsTransportHTTP.Routes() {
+		route.Handler = authTransportHTTP.RequireTasksOwnerOrAdmin(route.Handler)
+		apiVersionRouter.RegisterRoutes(route)
+	}
+	for _, route := range chatTransportHTTP.Routes() {
+		switch {
+		case strings.HasPrefix(route.Path, "/internal/"):
+			route.Handler = chatTransportHTTP.AuthenticateInternal(route.Handler)
+
+		case route.Path == "/messages/ws":
+
+		default:
+			route.Handler = authTransportHTTP.Authenticate(route.Handler)
+		}
 		apiVersionRouter.RegisterRoutes(route)
 	}
 	httpServer.RegisterAPIRouters(apiVersionRouter)

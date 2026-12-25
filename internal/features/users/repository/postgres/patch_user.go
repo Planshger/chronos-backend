@@ -19,10 +19,11 @@ func (r *UsersRepository) PatchUser(
 	defer cancel()
 
 	query := `
-	UPDATE chronos.users
+	UPDATE chronos.users AS u
 	SET name = $1, email = $2, plan = $3, status = $4, version = version + 1
-	WHERE id = $5 AND version = $6
-	RETURNING id, version, name, email, role, plan, status
+	WHERE u.id = $5 AND u.version = $6
+	RETURNING u.id, u.version, u.name, u.email, u.role, u.plan, u.status,
+	          EXISTS (SELECT 1 FROM chronos.telegram_links tl WHERE tl.web_user_id = u.id)
 	`
 	row := r.pool.QueryRow(
 		ctx,
@@ -44,6 +45,7 @@ func (r *UsersRepository) PatchUser(
 		&userModel.Role,
 		&userModel.Plan,
 		&userModel.Status,
+		&userModel.TelegramLinked,
 	)
 
 	if err != nil {

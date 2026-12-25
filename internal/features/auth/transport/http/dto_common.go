@@ -25,13 +25,14 @@ func authDTOFromDomain(auth domain.Auth) AuthDTOResponse {
 
 func userDTOFromDomain(user domain.User) users_transport_http.UserDTOResponse {
 	return users_transport_http.UserDTOResponse{
-		ID:      user.ID,
-		Version: user.Version,
-		Name:    user.Name,
-		Email:   user.Email,
-		Role:    user.Role,
-		Plan:    user.Plan,
-		Status:  user.Status,
+		ID:       user.ID,
+		Version:  user.Version,
+		Name:     user.Name,
+		Email:    user.Email,
+		Role:     user.Role,
+		Plan:     user.Plan,
+		Status:   user.Status,
+		TgLinked: user.TelegramLinked,
 	}
 }
 
